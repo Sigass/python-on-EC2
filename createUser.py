@@ -1,34 +1,29 @@
 import subprocess
 import os
 
-def run_cmd(cmd):
-    # Uses the subprocess module to run Linux commands
-    return subprocess.run(cmd, shell=True, capture_output=True, text=True)
-
-def create_user_automated(username, password):
-    # Check if the user already exists
-    check = run_cmd(f"id {username}")
-    if check.returncode == 0:
-        print(f"User '{username}' already exists")
+def create_user(username):
+    # 1. Check if user already exists 
+    check_user = subprocess.run(["id", username], capture_output=True, text=True)
+    if check_user.returncode == 0:
+        print(f"User {username} already exists.")
         return
 
-    print(f"Step 1: Creating user '{username}' with home directory... ")
-    # useradd -m creates the home directory automatically
-    create = run_cmd(f"sudo useradd -m {username}")
+    print(f"Creating user {username}...")
+    
+    # 2. Run useradd with sudo [cite: 13, 21]
+    # -m ensures the home directory /home/username is created 
+    try:
+        subprocess.run(["sudo", "useradd", "-m", username], check=True)
+        print(f"User {username} created successfully.")
 
-    if create.returncode == 0:
-        # Step 2: Set the password non-interactively
-        print(f"Step 2: Setting password for '{username}'...")
-        run_cmd(f"echo '{username}:{password}' | sudo chpasswd")
+        # 3. Ensure correct ownership [cite: 9, 16]
+        # useradd -m usually sets ownership, but this ensures it per the task
+        subprocess.run(["sudo", "chown", f"{username}:{username}", f"/home/{username}"], check=True)
+        print(f"Ownership set for /home/{username}.")
 
-        # Step 3: Ensure correct ownership of the home directory 
-        print(f"Step 3: Ensuring ownership of /home/{username}...")
-        run_cmd(f"sudo chown {username}:{username} /home/{username}")
-        
-        print(f"✅ Success! User '{username}' created and configured. ")
-    else:
-        print(f"❌ Error: {create.stderr}")
+    except subprocess.CalledProcessError as e:
+        print(f"An error occurred: {e}")
 
 if __name__ == "__main__":
-    # Ensure you are running as a user with sudo privileges [cite: 11]
-    create_user_automated("itachinael", "YourSecurePassword123")
+    # Choose your user name 
+    create_user("itachinael")
